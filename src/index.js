@@ -2,7 +2,6 @@ import express from 'express'
 
 const app = express()
 
-
 app.use((req, res, next) => {
   const start = Date.now()
   res.on('finish', () => {
@@ -16,9 +15,12 @@ app.use(express.json())
 const tasks = []
 let nextId = 1
 
-
 const isValidTitle = (value) => typeof value === 'string' && value.trim() !== ''
 const findTask = (id) => tasks.find((t) => t.id === Number(id))
+
+// Standard error format: { "error": { "code": "...", "message": "..." } }
+const sendError = (res, status, code, message) =>
+  res.status(status).json({ error: { code, message } })
 
 app.get('/', (req, res) => {
   res.send('Task API is running!')
@@ -31,14 +33,19 @@ app.get('/health', (req, res) => {
 app.post('/tasks', (req, res) => {
   const { title, done = false } = req.body ?? {}
 
-  if (typeof title !== 'string' || title.trim() === '') {
-    return res.status(400).json({ error: 'title is required' })
+  if (!isValidTitle(title)) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'title is required')
   }
   if (typeof done !== 'boolean') {
-    return res.status(400).json({ error: 'done must be a boolean' })
+    return sendError(res, 400, 'VALIDATION_ERROR', 'done must be a boolean')
   }
 
-  const task = { id: nextId++, title: title.trim(), done }
+  const task = {
+    id: nextId++,
+    title: title.trim(),
+    done,
+    createdAt: new Date().toISOString(),
+  }
   tasks.push(task)
 
   res.status(201).location(`/tasks/${task.id}`).json(task)
@@ -60,46 +67,45 @@ app.get('/tasks', (req, res) => {
 })
 
 app.get('/tasks/:id', (req, res) => {
-  const task = tasks.find((t) => t.id === Number(req.params.id))
+  const task = findTask(req.params.id)
   if (!task) {
-    return res.status(404).json({ error: 'Task not found' })
+    return sendError(res, 404, 'NOT_FOUND', 'Task not found')
   }
   res.json(task)
 })
 
-
 app.put('/tasks/:id', (req, res) => {
   const task = findTask(req.params.id)
   if (!task) {
-    return res.status(404).json({ error: 'Task not found' })
+    return sendError(res, 404, 'NOT_FOUND', 'Task not found')
   }
 
   const { title, done } = req.body ?? {}
   if (!isValidTitle(title) || typeof done !== 'boolean') {
-    return res.status(400).json({ error: 'title and done are both required' })
+    return sendError(res, 400, 'VALIDATION_ERROR', 'title and done are both required')
   }
 
+  // createdAt is left untouched on purpose
   task.title = title.trim()
   task.done = done
   res.json(task)
 })
 
-
 app.patch('/tasks/:id', (req, res) => {
   const task = findTask(req.params.id)
   if (!task) {
-    return res.status(404).json({ error: 'Task not found' })
+    return sendError(res, 404, 'NOT_FOUND', 'Task not found')
   }
 
   const { title, done } = req.body ?? {}
   if (title === undefined && done === undefined) {
-    return res.status(400).json({ error: 'send at least one of: title, done' })
+    return sendError(res, 400, 'VALIDATION_ERROR', 'send at least one of: title, done')
   }
   if (title !== undefined && !isValidTitle(title)) {
-    return res.status(400).json({ error: 'title must be a non-empty string' })
+    return sendError(res, 400, 'VALIDATION_ERROR', 'title must be a non-empty string')
   }
   if (done !== undefined && typeof done !== 'boolean') {
-    return res.status(400).json({ error: 'done must be a boolean' })
+    return sendError(res, 400, 'VALIDATION_ERROR', 'done must be a boolean')
   }
 
   if (title !== undefined) task.title = title.trim()
@@ -107,11 +113,10 @@ app.patch('/tasks/:id', (req, res) => {
   res.json(task)
 })
 
-
 app.delete('/tasks/:id', (req, res) => {
   const index = tasks.findIndex((t) => t.id === Number(req.params.id))
   if (index === -1) {
-    return res.status(404).json({ error: 'Task not found' })
+    return sendError(res, 404, 'NOT_FOUND', 'Task not found')
   }
 
   tasks.splice(index, 1)
@@ -120,20 +125,19 @@ app.delete('/tasks/:id', (req, res) => {
 
 
 app.use((req, res) => {
-  res.status(404).json({ error: 'Route not found' })
+  sendError(res, 404, 'NOT_FOUND', 'Route not found')
 })
 
-// CHANGED: error handler (4 arguments, LAST). It no longer passes unknown
-// errors to next(err), which is what leaked stack traces to the client.
+
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err)
 
   if (err.type === 'entity.parse.failed') {
-    return res.status(400).json({ error: 'Invalid JSON' })
+    return sendError(res, 400, 'INVALID_JSON', 'Request body is not valid JSON')
   }
 
-  console.error(err) 
-  res.status(500).json({ error: 'Internal server error' })
+  console.error(err)
+  sendError(res, 500, 'INTERNAL_ERROR', 'Internal server error')
 })
 
 const port = process.env.PORT ?? 3000

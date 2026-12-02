@@ -1,98 +1,100 @@
-### Health check
-GET http://localhost:3000/health
+@baseUrl = http://localhost:3000
 
-### Create a task
-POST http://localhost:3000/tasks
+// Health check - expect 200 OK {"status":"ok"}
+GET {{baseUrl}}/health
+
+// Create a task - expect 201 Created (body has id, title, done, createdAt; Location header /tasks/1)
+POST {{baseUrl}}/tasks
 Content-Type: application/json
 
-{ "title": "Learn HTTP" }
+{ "title": "Buy milk" }
 
-### Create a task that is already done
-POST http://localhost:3000/tasks
+// Create a task with done set - expect 201 Created
+POST {{baseUrl}}/tasks
 Content-Type: application/json
 
-{ "title": "Read the plan", "done": true }
+{ "title": "Read a book", "done": true }
 
-### ERROR 400: create with an empty title
-POST http://localhost:3000/tasks
-Content-Type: application/json
-
-{ "title": "" }
-
-### ERROR 400: create with done as a string
-POST http://localhost:3000/tasks
-Content-Type: application/json
-
-{ "title": "Bad done", "done": "yes" }
-
-### ERROR 400: create with broken JSON
-POST http://localhost:3000/tasks
-Content-Type: application/json
-
-{bad
-
-### List all tasks
-GET http://localhost:3000/tasks
-
-### List only finished tasks
-GET http://localhost:3000/tasks?done=true
-
-### Search tasks by title
-GET http://localhost:3000/tasks?q=learn
-
-### Get one task
-GET http://localhost:3000/tasks/1
-
-### ERROR 404: get a task that does not exist
-GET http://localhost:3000/tasks/99
-
-### Replace a task (PUT)
-PUT http://localhost:3000/tasks/1
-Content-Type: application/json
-
-{ "title": "Learn HTTP well", "done": true }
-
-### ERROR 400: PUT without done
-PUT http://localhost:3000/tasks/1
-Content-Type: application/json
-
-{ "title": "Only a title" }
-
-### ERROR 404: PUT on a missing task
-PUT http://localhost:3000/tasks/99
-Content-Type: application/json
-
-{ "title": "Nothing here", "done": false }
-
-### Update part of a task (PATCH)
-PATCH http://localhost:3000/tasks/1
-Content-Type: application/json
-
-{ "done": false }
-
-### ERROR 400: PATCH with nothing to change
-PATCH http://localhost:3000/tasks/1
+// Create without title - expect 400 VALIDATION_ERROR
+POST {{baseUrl}}/tasks
 Content-Type: application/json
 
 {}
 
-### ERROR 400: PATCH with a wrong type
-PATCH http://localhost:3000/tasks/1
+// Create with done not a boolean - expect 400 VALIDATION_ERROR
+POST {{baseUrl}}/tasks
 Content-Type: application/json
 
-{ "done": "yes" }
+{ "title": "Bad done", "done": "yes" }
 
-### ERROR 404: PATCH on a missing task
-PATCH http://localhost:3000/tasks/99
+// Create with broken JSON - expect 400 INVALID_JSON
+POST {{baseUrl}}/tasks
+Content-Type: application/json
+
+{ "title": 
+
+// List all tasks - expect 200 OK (X-Total-Count header)
+GET {{baseUrl}}/tasks
+
+// Filter by done - expect 200 OK (only done tasks)
+GET {{baseUrl}}/tasks?done=true
+
+// Search by title - expect 200 OK (only titles containing "milk")
+GET {{baseUrl}}/tasks?q=milk
+
+// Get one task - expect 200 OK
+GET {{baseUrl}}/tasks/1
+
+// Get a missing task - expect 404 NOT_FOUND
+GET {{baseUrl}}/tasks/999
+
+// Replace a task - expect 200 OK (createdAt unchanged)
+PUT {{baseUrl}}/tasks/1
+Content-Type: application/json
+
+{ "title": "Buy milk and bread", "done": true }
+
+// Replace with missing done - expect 400 VALIDATION_ERROR
+PUT {{baseUrl}}/tasks/1
+Content-Type: application/json
+
+{ "title": "Only a title" }
+
+// Replace a missing task - expect 404 NOT_FOUND
+PUT {{baseUrl}}/tasks/999
+Content-Type: application/json
+
+{ "title": "Ghost", "done": false }
+
+// Update part of a task - expect 200 OK
+PATCH {{baseUrl}}/tasks/1
+Content-Type: application/json
+
+{ "done": false }
+
+// Patch with empty body - expect 400 VALIDATION_ERROR
+PATCH {{baseUrl}}/tasks/1
+Content-Type: application/json
+
+{}
+
+// Patch with empty title - expect 400 VALIDATION_ERROR
+PATCH {{baseUrl}}/tasks/1
+Content-Type: application/json
+
+{ "title": "   " }
+
+// Patch a missing task - expect 404 NOT_FOUND
+PATCH {{baseUrl}}/tasks/999
 Content-Type: application/json
 
 { "done": true }
 
-### Delete a task
-DELETE http://localhost:3000/tasks/2
+// Delete a task - expect 204 No Content (empty body)
+DELETE {{baseUrl}}/tasks/2
 
-### ERROR 404: delete the same task again
-DELETE http://localhost:3000/tasks/2
+// Delete a missing task - expect 404 NOT_FOUND
+DELETE {{baseUrl}}/tasks/999
 
-### ERROR 404: unknown route
-GET http://localhost:3000/nope
+// Unknown route - expect 404 NOT_FOUND
+GET {{baseUrl}}/nothing
