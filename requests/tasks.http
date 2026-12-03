@@ -1,100 +1,121 @@
 @baseUrl = http://localhost:3000
 
+###
 // Health check - expect 200 OK {"status":"ok"}
 GET {{baseUrl}}/health
 
+###
 // Create a task - expect 201 Created (body has id, title, done, createdAt; Location header /tasks/1)
 POST {{baseUrl}}/tasks
 Content-Type: application/json
 
 { "title": "Buy milk" }
 
+###
 // Create a task with done set - expect 201 Created
 POST {{baseUrl}}/tasks
 Content-Type: application/json
 
 { "title": "Read a book", "done": true }
 
+###
 // Create without title - expect 400 VALIDATION_ERROR
 POST {{baseUrl}}/tasks
 Content-Type: application/json
 
 {}
 
+###
 // Create with done not a boolean - expect 400 VALIDATION_ERROR
 POST {{baseUrl}}/tasks
 Content-Type: application/json
 
 { "title": "Bad done", "done": "yes" }
 
+###
 // Create with broken JSON - expect 400 INVALID_JSON
 POST {{baseUrl}}/tasks
 Content-Type: application/json
 
 { "title": 
 
+###
 // List all tasks - expect 200 OK (X-Total-Count header)
 GET {{baseUrl}}/tasks
 
+###
 // Filter by done - expect 200 OK (only done tasks)
 GET {{baseUrl}}/tasks?done=true
 
+###
 // Search by title - expect 200 OK (only titles containing "milk")
 GET {{baseUrl}}/tasks?q=milk
 
+###
 // Get one task - expect 200 OK
 GET {{baseUrl}}/tasks/1
 
+###
 // Get a missing task - expect 404 NOT_FOUND
 GET {{baseUrl}}/tasks/999
 
+###
 // Replace a task - expect 200 OK (createdAt unchanged)
 PUT {{baseUrl}}/tasks/1
 Content-Type: application/json
 
 { "title": "Buy milk and bread", "done": true }
 
+###
 // Replace with missing done - expect 400 VALIDATION_ERROR
 PUT {{baseUrl}}/tasks/1
 Content-Type: application/json
 
 { "title": "Only a title" }
 
+###
 // Replace a missing task - expect 404 NOT_FOUND
 PUT {{baseUrl}}/tasks/999
 Content-Type: application/json
 
 { "title": "Ghost", "done": false }
 
+###
 // Update part of a task - expect 200 OK
 PATCH {{baseUrl}}/tasks/1
 Content-Type: application/json
 
 { "done": false }
 
+###
 // Patch with empty body - expect 400 VALIDATION_ERROR
 PATCH {{baseUrl}}/tasks/1
 Content-Type: application/json
 
 {}
 
+###
 // Patch with empty title - expect 400 VALIDATION_ERROR
 PATCH {{baseUrl}}/tasks/1
 Content-Type: application/json
 
 { "title": "   " }
 
+###
 // Patch a missing task - expect 404 NOT_FOUND
 PATCH {{baseUrl}}/tasks/999
 Content-Type: application/json
 
 { "done": true }
 
+###
 // Delete a task - expect 204 No Content (empty body)
 DELETE {{baseUrl}}/tasks/2
 
+###
 // Delete a missing task - expect 404 NOT_FOUND
 DELETE {{baseUrl}}/tasks/999
 
+###
 // Unknown route - expect 404 NOT_FOUND
 GET {{baseUrl}}/nothing
