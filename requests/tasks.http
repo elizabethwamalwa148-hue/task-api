@@ -54,8 +54,48 @@ Content-Type: application/json
 { "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
 
 ###
-// List all tasks - expect 200 OK (X-Total-Count header)
+// List all tasks - expect 200 OK, body { data: [...], meta: { page, limit, total, pages } } (X-Total-Count header)
 GET {{baseUrl}}/tasks
+
+###
+// Second page of 5 - expect 200 OK, meta.page 2, meta.limit 5
+GET {{baseUrl}}/tasks?page=2&limit=5
+
+###
+// Newest first - expect 200 OK (sort=-created)
+GET {{baseUrl}}/tasks?sort=-created
+
+###
+// Sort by title, Z to A - expect 200 OK (sort=-title)
+GET {{baseUrl}}/tasks?sort=-title
+
+###
+// All options together - expect 200 OK
+GET {{baseUrl}}/tasks?page=1&limit=10&sort=-created&done=false&q=http
+
+###
+// Page past the end - expect 200 OK with data [] (not an error)
+GET {{baseUrl}}/tasks?page=999
+
+###
+// page is 0 - expect 422 validation_failed
+GET {{baseUrl}}/tasks?page=0
+
+###
+// page is not a number - expect 422 validation_failed
+GET {{baseUrl}}/tasks?page=abc
+
+###
+// limit over the maximum of 100 - expect 422 validation_failed
+GET {{baseUrl}}/tasks?limit=101
+
+###
+// Unknown sort field - expect 422 validation_failed
+GET {{baseUrl}}/tasks?sort=price
+
+###
+// done is not true or false - expect 422 validation_failed
+GET {{baseUrl}}/tasks?done=yes
 
 ###
 // Filter by done - expect 200 OK (only done tasks)
