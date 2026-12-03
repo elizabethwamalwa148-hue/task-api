@@ -10,7 +10,7 @@ export const errorHandler = (err, req, res, next) => {
   if (res.headersSent) return next(err)
 
   if (err.type === 'entity.parse.failed') {
-    return sendError(res, 400, 'INVALID_JSON', 'Request body is not valid JSON')
+    return sendError(res, 400, 'invalid_json', 'Request body is not valid JSON')
   }
 
   console.error(err)
