@@ -18,9 +18,14 @@ export const createTask = (req, res) => {
 }
 
 export const listTasks = (req, res) => {
-  const result = service.list({ done: req.query.done, q: req.query.q })
-  res.set('X-Total-Count', String(result.length))
-  res.json(result)
+  const { page, limit, sort, done, q } = res.locals.query
+  const { data, total } = service.list({ page, limit, sort, done, q })
+
+  res.set('X-Total-Count', String(total))
+  res.json({
+    data,
+    meta: { page, limit, total, pages: Math.ceil(total / limit) },
+  })
 }
 
 export const getTask = (req, res) => {
