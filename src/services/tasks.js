@@ -1,11 +1,20 @@
 const tasks = []
 let nextId = 1
 
-export const list = ({ done, q } = {}) => {
+const compareTitles = (a, b) =>
+  a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
+
+export const list = ({
+  done,
+  q,
+  sort = 'created',
+  page = 1,
+  limit = 10,
+} = {}) => {
   let result = tasks
 
   if (done !== undefined) {
-    result = result.filter((t) => String(t.done) === done)
+    result = result.filter((t) => t.done === done)
   }
 
   if (typeof q === 'string' && q.trim() !== '') {
@@ -13,7 +22,24 @@ export const list = ({ done, q } = {}) => {
     result = result.filter((t) => t.title.toLowerCase().includes(needle))
   }
 
-  return result
+  // Sort a copy so the stored array keeps its order. id is the tie-breaker.
+  const direction = sort.startsWith('-') ? -1 : 1
+  const field = sort.replace('-', '')
+  result = [...result].sort((a, b) => {
+    const order =
+      field === 'title'
+        ? compareTitles(a, b)
+        : a.createdAt.localeCompare(b.createdAt)
+    return (order || a.id - b.id) * direction
+  })
+
+  const total = result.length
+  const start = (page - 1) * limit
+
+  return {
+    data: result.slice(start, start + limit),
+    total,
+  }
 }
 
 export const findById = (id) => tasks.find((t) => t.id === Number(id))
