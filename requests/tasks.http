@@ -19,25 +19,39 @@ Content-Type: application/json
 { "title": "Read a book", "done": true }
 
 ###
-// Create without title - expect 400 VALIDATION_ERROR
+// Create without title - expect 422 validation_failed
 POST {{baseUrl}}/tasks
 Content-Type: application/json
 
 {}
 
 ###
-// Create with done not a boolean - expect 400 VALIDATION_ERROR
+// Create with done not a boolean - expect 422 validation_failed
 POST {{baseUrl}}/tasks
 Content-Type: application/json
 
 { "title": "Bad done", "done": "yes" }
 
 ###
-// Create with broken JSON - expect 400 INVALID_JSON
+// Create with broken JSON - expect 400 invalid_json
 POST {{baseUrl}}/tasks
 Content-Type: application/json
 
 { "title": 
+
+###
+// Create with an unknown field - expect 422 validation_failed
+POST {{baseUrl}}/tasks
+Content-Type: application/json
+
+{ "title": "Buy milk", "extra": 1 }
+
+###
+// Create with a title over 120 characters - expect 422 validation_failed
+POST {{baseUrl}}/tasks
+Content-Type: application/json
+
+{ "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
 
 ###
 // List all tasks - expect 200 OK (X-Total-Count header)
@@ -67,11 +81,18 @@ Content-Type: application/json
 { "title": "Buy milk and bread", "done": true }
 
 ###
-// Replace with missing done - expect 400 VALIDATION_ERROR
+// Replace with missing done - expect 422 validation_failed
 PUT {{baseUrl}}/tasks/1
 Content-Type: application/json
 
 { "title": "Only a title" }
+
+###
+// Replace with broken JSON - expect 400 invalid_json
+PUT {{baseUrl}}/tasks/1
+Content-Type: application/json
+
+{ "title": "Oops", "done":
 
 ###
 // Replace a missing task - expect 404 NOT_FOUND
@@ -88,18 +109,25 @@ Content-Type: application/json
 { "done": false }
 
 ###
-// Patch with empty body - expect 400 VALIDATION_ERROR
+// Patch with empty body - expect 422 validation_failed
 PATCH {{baseUrl}}/tasks/1
 Content-Type: application/json
 
 {}
 
 ###
-// Patch with empty title - expect 400 VALIDATION_ERROR
+// Patch with empty title - expect 422 validation_failed
 PATCH {{baseUrl}}/tasks/1
 Content-Type: application/json
 
 { "title": "   " }
+
+###
+// Patch with broken JSON - expect 400 invalid_json
+PATCH {{baseUrl}}/tasks/1
+Content-Type: application/json
+
+{ "done": tru
 
 ###
 // Patch a missing task - expect 404 NOT_FOUND
