@@ -1,4 +1,6 @@
-import app from './app.js'
-import { config } from './config.js'
+import app from './app.js';
+import { config } from './config.js';
 
-app.listen(config.port, () => console.log(`Listening on ${config.port}`))
+app.listen(config.port, () => {
+  console.log(`Server running in ${config.nodeEnv} mode on http://localhost:${config.port}`);
+});
