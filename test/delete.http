@@ -1,4 +1,0 @@
-@baseUrl = https://jsonplaceholder.typicode.com
-
-
-DELETE {{baseUrl}}/posts/1
