@@ -1,10 +1,12 @@
 import express from 'express'
+import { requestId } from './middleware/requestid.js'
 import { logger } from './middleware/logger.js'
 import { notFound, errorHandler } from './middleware/errors.js'
 import tasksRouter from './routes/tasks.js'
 
 const app = express()
 
+app.use(requestId)
 app.use(logger)
 app.use(express.json())
 
@@ -18,7 +20,7 @@ app.get('/health', (req, res) => {
 
 app.use('/tasks', tasksRouter)
 
-// These two must stay LAST
+
 app.use(notFound)
 app.use(errorHandler)
 
