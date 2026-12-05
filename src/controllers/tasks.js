@@ -33,6 +33,10 @@ export const getTask = (req, res) => {
   if (!task) {
     return sendError(res, 404, 'NOT_FOUND', 'Task not found')
   }
+
+  // Express adds a weak ETag to res.json() and answers a matching
+  // If-None-Match with 304. Cache-Control makes clients revalidate each time.
+  res.set('Cache-Control', 'private, no-cache')
   res.json(task)
 }
 
