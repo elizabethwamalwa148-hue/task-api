@@ -1,6 +1,8 @@
 import { Router } from 'express'
 import * as controller from '../controllers/tasks.js'
 import { validate } from '../middleware/validate.js'
+import { requireJson } from '../middleware/requirejson.js'
+import { methodHandlers } from '../middleware/methods.js'
 import {
   createTaskSchema,
   replaceTaskSchema,
@@ -9,11 +11,24 @@ import {
 
 const router = Router()
 
-router.post('/', validate(createTaskSchema), controller.createTask)
-router.get('/', controller.listTasks)
-router.get('/:id', controller.getTask)
-router.put('/:id', validate(replaceTaskSchema), controller.replaceTask)
-router.patch('/:id', validate(updateTaskSchema), controller.updateTask)
-router.delete('/:id', controller.deleteTask)
+const collection = methodHandlers(['GET', 'POST'])
+const item = methodHandlers(['GET', 'PUT', 'PATCH', 'DELETE'])
+
+
+router
+  .route('/')
+  .get(controller.listTasks)
+  .post(requireJson, validate(createTaskSchema), controller.createTask)
+  .options(collection.options)
+  .all(collection.notAllowed)
+
+router
+  .route('/:id')
+  .get(controller.getTask)
+  .put(requireJson, validate(replaceTaskSchema), controller.replaceTask)
+  .patch(requireJson, validate(updateTaskSchema), controller.updateTask)
+  .delete(controller.deleteTask)
+  .options(item.options)
+  .all(item.notAllowed)
 
 export default router
