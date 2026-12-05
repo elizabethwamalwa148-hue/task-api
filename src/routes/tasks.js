@@ -13,7 +13,8 @@ const router = Router()
 
 const collection = methodHandlers(['GET', 'POST'])
 const item = methodHandlers(['GET', 'PUT', 'PATCH', 'DELETE'])
-.
+
+
 router
   .route('/')
   .get(controller.listTasks)
