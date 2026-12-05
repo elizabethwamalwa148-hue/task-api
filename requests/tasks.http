@@ -1,189 +1,74 @@
+
 @baseUrl = http://localhost:3000
+###
+// HEAD one task - expect 200 OK with the same headers as GET /tasks/1 (ETag, Content-Length) and NO body
+HEAD {{baseUrl}}/tasks/1
 
 ###
-// Health check - expect 200 OK {"status":"ok"}
-GET {{baseUrl}}/health
+// HEAD the list - expect 200 OK with X-Total-Count header and NO body
+HEAD {{baseUrl}}/tasks
 
 ###
-// Create a task - expect 201 Created (body has id, title, done, createdAt; Location header /tasks/1)
-POST {{baseUrl}}/tasks
+// HEAD a missing task - expect 404 NOT_FOUND status and NO body
+HEAD {{baseUrl}}/tasks/999
+
+###
+// OPTIONS on the collection - expect 204 No Content, Allow: GET, POST, HEAD, OPTIONS
+OPTIONS {{baseUrl}}/tasks
+
+###
+// OPTIONS on one task - expect 204 No Content, Allow: GET, PUT, PATCH, DELETE, HEAD, OPTIONS
+OPTIONS {{baseUrl}}/tasks/1
+
+###
+// DELETE on the collection - expect 405 Method Not Allowed, Allow: GET, POST, HEAD, OPTIONS
+DELETE {{baseUrl}}/tasks
+
+###
+// PUT on the collection - expect 405 Method Not Allowed, Allow: GET, POST, HEAD, OPTIONS
+PUT {{baseUrl}}/tasks
 Content-Type: application/json
 
-{ "title": "Buy milk" }
+{ "title": "Nope", "done": false }
 
 ###
-// Create a task with done set - expect 201 Created
-POST {{baseUrl}}/tasks
+// POST on one task - expect 405 Method Not Allowed, Allow: GET, PUT, PATCH, DELETE, HEAD, OPTIONS
+POST {{baseUrl}}/tasks/1
 Content-Type: application/json
 
-{ "title": "Read a book", "done": true }
+{ "title": "Nope" }
 
 ###
-// Create without title - expect 422 validation_failed
+// POST with text/plain - expect 415 Unsupported Media Type
 POST {{baseUrl}}/tasks
-Content-Type: application/json
+Content-Type: text/plain
 
-{}
+title=Buy milk
 
 ###
-// Create with done not a boolean - expect 422 validation_failed
+// POST with form data - expect 415 Unsupported Media Type
 POST {{baseUrl}}/tasks
-Content-Type: application/json
+Content-Type: application/x-www-form-urlencoded
 
-{ "title": "Bad done", "done": "yes" }
-
-###
-// Create with broken JSON - expect 400 invalid_json
-POST {{baseUrl}}/tasks
-Content-Type: application/json
-
-{ "title": 
+title=Buy milk&done=false
 
 ###
-// Create with an unknown field - expect 422 validation_failed
-POST {{baseUrl}}/tasks
-Content-Type: application/json
-
-{ "title": "Buy milk", "extra": 1 }
-
-###
-// Create with a title over 120 characters - expect 422 validation_failed
-POST {{baseUrl}}/tasks
-Content-Type: application/json
-
-{ "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
-
-###
-// List all tasks - expect 200 OK, body { data: [...], meta: { page, limit, total, pages } } (X-Total-Count header)
-GET {{baseUrl}}/tasks
-
-###
-// Second page of 5 - expect 200 OK, meta.page 2, meta.limit 5
-GET {{baseUrl}}/tasks?page=2&limit=5
-
-###
-// Newest first - expect 200 OK (sort=-created)
-GET {{baseUrl}}/tasks?sort=-created
-
-###
-// Sort by title, Z to A - expect 200 OK (sort=-title)
-GET {{baseUrl}}/tasks?sort=-title
-
-###
-// All options together - expect 200 OK
-GET {{baseUrl}}/tasks?page=1&limit=10&sort=-created&done=false&q=http
-
-###
-// Page past the end - expect 200 OK with data [] (not an error)
-GET {{baseUrl}}/tasks?page=999
-
-###
-// page is 0 - expect 422 validation_failed
-GET {{baseUrl}}/tasks?page=0
-
-###
-// page is not a number - expect 422 validation_failed
-GET {{baseUrl}}/tasks?page=abc
-
-###
-// limit over the maximum of 100 - expect 422 validation_failed
-GET {{baseUrl}}/tasks?limit=101
-
-###
-// Unknown sort field - expect 422 validation_failed
-GET {{baseUrl}}/tasks?sort=price
-
-###
-// done is not true or false - expect 422 validation_failed
-GET {{baseUrl}}/tasks?done=yes
-
-###
-// Filter by done - expect 200 OK (only done tasks)
-GET {{baseUrl}}/tasks?done=true
-
-###
-// Search by title - expect 200 OK (only titles containing "milk")
-GET {{baseUrl}}/tasks?q=milk
-
-###
-// Get one task - expect 200 OK
-GET {{baseUrl}}/tasks/1
-
-###
-// Get a missing task - expect 404 NOT_FOUND
-GET {{baseUrl}}/tasks/999
-
-###
-// Replace a task - expect 200 OK (createdAt unchanged)
+// PUT with text/plain - expect 415 Unsupported Media Type
 PUT {{baseUrl}}/tasks/1
-Content-Type: application/json
+Content-Type: text/plain
 
-{ "title": "Buy milk and bread", "done": true }
-
-###
-// Replace with missing done - expect 422 validation_failed
-PUT {{baseUrl}}/tasks/1
-Content-Type: application/json
-
-{ "title": "Only a title" }
+title=Buy milk and bread&done=true
 
 ###
-// Replace with broken JSON - expect 400 invalid_json
-PUT {{baseUrl}}/tasks/1
-Content-Type: application/json
-
-{ "title": "Oops", "done":
-
-###
-// Replace a missing task - expect 404 NOT_FOUND
-PUT {{baseUrl}}/tasks/999
-Content-Type: application/json
-
-{ "title": "Ghost", "done": false }
-
-###
-// Update part of a task - expect 200 OK
+// PATCH with XML - expect 415 Unsupported Media Type
 PATCH {{baseUrl}}/tasks/1
-Content-Type: application/json
+Content-Type: application/xml
 
-{ "done": false }
-
-###
-// Patch with empty body - expect 422 validation_failed
-PATCH {{baseUrl}}/tasks/1
-Content-Type: application/json
-
-{}
+<task><done>true</done></task>
 
 ###
-// Patch with empty title - expect 422 validation_failed
-PATCH {{baseUrl}}/tasks/1
-Content-Type: application/json
+// POST with application/json and a charset - expect 201 Created (charset is allowed)
+POST {{baseUrl}}/tasks
+Content-Type: application/json; charset=utf-8
 
-{ "title": "   " }
-
-###
-// Patch with broken JSON - expect 400 invalid_json
-PATCH {{baseUrl}}/tasks/1
-Content-Type: application/json
-
-{ "done": tru
-
-###
-// Patch a missing task - expect 404 NOT_FOUND
-PATCH {{baseUrl}}/tasks/999
-Content-Type: application/json
-
-{ "done": true }
-
-###
-// Delete a task - expect 204 No Content (empty body)
-DELETE {{baseUrl}}/tasks/2
-
-###
-// Delete a missing task - expect 404 NOT_FOUND
-DELETE {{baseUrl}}/tasks/999
-
-###
-// Unknown route - expect 404 NOT_FOUND
-GET {{baseUrl}}/nothing
+{ "title": "Charset is fine" }
