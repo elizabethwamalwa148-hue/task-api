@@ -1,0 +1,789 @@
+openapi: 3.0.3
+
+info:
+  title: Task API
+  version: 1.0.0
+  description: |
+    A small REST API for managing tasks.
+
+    ## Things that apply to every endpoint
+
+    - Every response has an `X-Request-Id` header (a UUID). The same id is written to the server log.
+    - `POST`, `PUT` and `PATCH` must send `Content-Type: application/json`, otherwise the API returns `415`.
+    - Errors always look like `{ "error": { "code": "...", "message": "..." } }`.
+
+    ## Errors
+
+    | Status | `error.code` | When |
+    |---|---|---|
+    | 400 | `invalid_json` | The request body is not valid JSON |
+    | 404 | `NOT_FOUND` | The task or the route does not exist |
+    | 405 | `METHOD_NOT_ALLOWED` | The route exists but not for this method. The `Allow` header lists the methods that work |
+    | 415 | `UNSUPPORTED_MEDIA_TYPE` | `POST`, `PUT` or `PATCH` without `Content-Type: application/json` |
+    | 422 | `validation_failed` | The body or query parameters are invalid. `error.details` lists each problem |
+    | 500 | `INTERNAL_ERROR` | Unexpected server error |
+
+    **405 example.** `DELETE /tasks` is not supported, so it returns `405` with `Allow: GET, POST, HEAD, OPTIONS` and:
+
+    ```json
+    {
+      "error": {
+        "code": "METHOD_NOT_ALLOWED",
+        "message": "DELETE is not allowed on this route. Allowed: GET, POST, HEAD, OPTIONS"
+      }
+    }
+    ```
+
+    ## Caching
+
+    `GET /tasks/{id}` returns a weak `ETag` and `Cache-Control: private, no-cache`.
+    Send the `ETag` back in `If-None-Match`: if the task has not changed you get `304 Not Modified` with no body.
+
+servers:
+  - url: /
+    description: This server (used by "Try it out")
+
+tags:
+  - name: Tasks
+    description: Create, read, update and delete tasks
+  - name: Meta
+    description: Service status
+
+paths:
+  /:
+    get:
+      tags: [Meta]
+      summary: Welcome message
+      operationId: root
+      responses:
+        '200':
+          description: The service is running
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            text/html:
+              schema:
+                type: string
+              example: Task API is running!
+
+  /health:
+    get:
+      tags: [Meta]
+      summary: Health check
+      operationId: health
+      responses:
+        '200':
+          description: The service is healthy
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    example: ok
+              example:
+                status: ok
+
+  /tasks:
+    get:
+      tags: [Tasks]
+      summary: List tasks
+      description: Returns one page of tasks. Supports sorting, filtering by `done` and searching titles with `q`.
+      operationId: listTasks
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Done'
+        - $ref: '#/components/parameters/Q'
+      responses:
+        '200':
+          description: A page of tasks. A page past the end returns an empty `data` array, not an error.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            X-Total-Count:
+              $ref: '#/components/headers/TotalCount'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskList'
+              examples:
+                firstPage:
+                  summary: First page
+                  value:
+                    data:
+                      - id: 1
+                        title: Buy milk
+                        done: false
+                        createdAt: '2026-12-05T18:00:00.000Z'
+                      - id: 2
+                        title: Read a book
+                        done: true
+                        createdAt: '2026-12-05T18:05:00.000Z'
+                    meta:
+                      page: 1
+                      limit: 10
+                      total: 2
+                      pages: 1
+                pastTheEnd:
+                  summary: Page past the end
+                  value:
+                    data: []
+                    meta:
+                      page: 999
+                      limit: 10
+                      total: 2
+                      pages: 1
+        '422':
+          $ref: '#/components/responses/QueryValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    head:
+      tags: [Tasks]
+      summary: List tasks (headers only)
+      description: Same headers as `GET /tasks`, including `X-Total-Count`, with no body.
+      operationId: headTasks
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Done'
+        - $ref: '#/components/parameters/Q'
+      responses:
+        '200':
+          description: Headers only
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            X-Total-Count:
+              $ref: '#/components/headers/TotalCount'
+
+    post:
+      tags: [Tasks]
+      summary: Create a task
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewTask'
+            examples:
+              titleOnly:
+                summary: Only a title (done defaults to false)
+                value:
+                  title: Buy milk
+              withDone:
+                summary: Title and done
+                value:
+                  title: Read a book
+                  done: true
+      responses:
+        '201':
+          description: The task was created. The `Location` header points to it.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Location:
+              description: URL of the new task
+              schema:
+                type: string
+                example: /tasks/3
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+              example:
+                id: 3
+                title: Buy milk
+                done: false
+                createdAt: '2026-12-05T18:10:00.000Z'
+        '400':
+          $ref: '#/components/responses/InvalidJson'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/BodyValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    options:
+      tags: [Tasks]
+      summary: Which methods does /tasks support?
+      operationId: optionsTasks
+      responses:
+        '204':
+          description: No body. The `Allow` header lists the supported methods.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Allow:
+              description: Supported methods
+              schema:
+                type: string
+                example: GET, POST, HEAD, OPTIONS
+
+  /tasks/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+
+    get:
+      tags: [Tasks]
+      summary: Get one task
+      operationId: getTask
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: The task
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+              example:
+                id: 1
+                title: Buy milk
+                done: false
+                createdAt: '2026-12-05T18:00:00.000Z'
+        '304':
+          description: The task has not changed since the `ETag` you sent in `If-None-Match`. No body.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    head:
+      tags: [Tasks]
+      summary: Get one task (headers only)
+      description: Same headers as `GET /tasks/{id}` with no body.
+      operationId: headTask
+      responses:
+        '200':
+          description: Headers only
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+        '404':
+          description: The task does not exist
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+
+    put:
+      tags: [Tasks]
+      summary: Replace a task
+      description: Both `title` and `done` are required. `createdAt` does not change.
+      operationId: replaceTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplaceTask'
+            examples:
+              replace:
+                summary: Replace title and done
+                value:
+                  title: Buy milk and bread
+                  done: true
+      responses:
+        '200':
+          description: The updated task
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+              example:
+                id: 1
+                title: Buy milk and bread
+                done: true
+                createdAt: '2026-12-05T18:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/InvalidJson'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/BodyValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    patch:
+      tags: [Tasks]
+      summary: Update part of a task
+      description: Send at least one of `title` or `done`.
+      operationId: updateTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTask'
+            examples:
+              markNotDone:
+                summary: Change only done
+                value:
+                  done: false
+              rename:
+                summary: Change only the title
+                value:
+                  title: Buy oat milk
+      responses:
+        '200':
+          description: The updated task
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+              example:
+                id: 1
+                title: Buy milk
+                done: false
+                createdAt: '2026-12-05T18:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/InvalidJson'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/BodyValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags: [Tasks]
+      summary: Delete a task
+      operationId: deleteTask
+      responses:
+        '204':
+          description: The task was deleted. No body.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    options:
+      tags: [Tasks]
+      summary: Which methods does /tasks/{id} support?
+      operationId: optionsTask
+      responses:
+        '204':
+          description: No body. The `Allow` header lists the supported methods.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Allow:
+              description: Supported methods
+              schema:
+                type: string
+                example: GET, PUT, PATCH, DELETE, HEAD, OPTIONS
+
+components:
+  parameters:
+    TaskId:
+      name: id
+      in: path
+      required: true
+      description: The task id
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: |
+        The `ETag` from an earlier response. If it still matches, the API returns `304`.
+
+        Note: browsers (including this page) can add `Cache-Control: no-cache` to a request that
+        has `If-None-Match`, which asks for a fresh copy, so you may see `200` here.
+        To see the `304`, use `curl.exe -i -H 'If-None-Match: W/\"...\"' http://localhost:3000/tasks/1`.
+      schema:
+        type: string
+      example: W/"39-0AWj/C1qx3hEWBVW3zmiUiW5vX4"
+
+    Page:
+      name: page
+      in: query
+      description: Page number, starting at 1
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+      example: 1
+
+    Limit:
+      name: limit
+      in: query
+      description: Tasks per page (1 to 100)
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+      example: 5
+
+    Sort:
+      name: sort
+      in: query
+      description: Sort field. A leading `-` means descending (newest first for `created`, Z to A for `title`).
+      schema:
+        type: string
+        enum: [created, -created, title, -title]
+      example: -created
+
+    Done:
+      name: done
+      in: query
+      description: Only return tasks with this `done` value
+      schema:
+        type: string
+        enum: ['true', 'false']
+      example: 'false'
+
+    Q:
+      name: q
+      in: query
+      description: Only return tasks whose title contains this text
+      schema:
+        type: string
+      example: milk
+
+  headers:
+    RequestId:
+      description: Unique id for this request (a UUID). The same id is in the server log.
+      schema:
+        type: string
+        format: uuid
+        example: 87009eff-145a-45b1-91de-2570b27e4768
+    ETag:
+      description: A weak validator for this task. Send it back in `If-None-Match`.
+      schema:
+        type: string
+        example: W/"39-0AWj/C1qx3hEWBVW3zmiUiW5vX4"
+    CacheControl:
+      description: Clients must revalidate before reusing the response
+      schema:
+        type: string
+        example: private, no-cache
+    TotalCount:
+      description: Total number of tasks that match the filters, across all pages
+      schema:
+        type: integer
+        example: 2
+
+  schemas:
+    Task:
+      type: object
+      required: [id, title, done, createdAt]
+      properties:
+        id:
+          type: integer
+          example: 1
+        title:
+          type: string
+          maxLength: 120
+          example: Buy milk
+        done:
+          type: boolean
+          example: false
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-05T18:00:00.000Z'
+
+    NewTask:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Cannot be empty or only spaces
+          example: Buy milk
+        done:
+          type: boolean
+          default: false
+          example: false
+
+    ReplaceTask:
+      type: object
+      additionalProperties: false
+      required: [title, done]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          example: Buy milk and bread
+        done:
+          type: boolean
+          example: true
+
+    UpdateTask:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          example: Buy oat milk
+        done:
+          type: boolean
+          example: false
+
+    TaskList:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Task'
+        meta:
+          type: object
+          required: [page, limit, total, pages]
+          properties:
+            page:
+              type: integer
+              example: 1
+            limit:
+              type: integer
+              example: 10
+            total:
+              type: integer
+              example: 2
+            pages:
+              type: integer
+              example: 1
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              example: NOT_FOUND
+            message:
+              type: string
+              example: Task not found
+            details:
+              type: array
+              description: Present on `422`. One entry per invalid field.
+              items:
+                type: object
+                additionalProperties: true
+
+  responses:
+    InvalidJson:
+      description: The request body is not valid JSON
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: invalid_json
+              message: Request body is not valid JSON
+
+    NotFound:
+      description: The task does not exist
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: NOT_FOUND
+              message: Task not found
+
+    MethodNotAllowed:
+      description: The route exists but does not support this method. The `Allow` header lists the methods that work.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+        Allow:
+          description: Supported methods
+          schema:
+            type: string
+            example: GET, POST, HEAD, OPTIONS
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: METHOD_NOT_ALLOWED
+              message: 'DELETE is not allowed on this route. Allowed: GET, POST, HEAD, OPTIONS'
+
+    UnsupportedMediaType:
+      description: "`POST`, `PUT` and `PATCH` need `Content-Type: application/json`"
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: UNSUPPORTED_MEDIA_TYPE
+              message: Content-Type must be application/json
+
+    BodyValidationFailed:
+      description: The request body is invalid. `error.details` lists each problem.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            missingTitle:
+              summary: title is missing
+              value:
+                error:
+                  code: validation_failed
+                  message: Invalid request body
+                  details:
+                    - code: invalid_type
+                      path: [title]
+                      message: 'Invalid input: expected string, received undefined'
+            doneNotBoolean:
+              summary: done is not a boolean
+              value:
+                error:
+                  code: validation_failed
+                  message: Invalid request body
+                  details:
+                    - code: invalid_type
+                      path: [done]
+                      message: 'Invalid input: expected boolean, received string'
+            unknownField:
+              summary: unknown field
+              value:
+                error:
+                  code: validation_failed
+                  message: Invalid request body
+                  details:
+                    - code: unrecognized_keys
+                      keys: [extra]
+                      path: []
+                      message: 'Unrecognized key: "extra"'
+            titleTooLong:
+              summary: title is longer than 120 characters
+              value:
+                error:
+                  code: validation_failed
+                  message: Invalid request body
+                  details:
+                    - code: too_big
+                      path: [title]
+                      message: 'Too big: expected string to have <=120 characters'
+
+    QueryValidationFailed:
+      description: A query parameter is invalid. `error.details` lists each problem.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            pageZero:
+              summary: page is 0
+              value:
+                error:
+                  code: validation_failed
+                  message: Invalid query parameters
+                  details:
+                    - code: too_small
+                      path: [page]
+                      message: 'Too small: expected number to be >=1'
+            limitTooBig:
+              summary: limit is over 100
+              value:
+                error:
+                  code: validation_failed
+                  message: Invalid query parameters
+                  details:
+                    - code: too_big
+                      path: [limit]
+                      message: 'Too big: expected number to be <=100'
+            unknownSort:
+              summary: unknown sort field
+              value:
+                error:
+                  code: validation_failed
+                  message: Invalid query parameters
+                  details:
+                    - code: invalid_value
+                      path: [sort]
+                      message: 'Invalid option: expected one of "created"|"-created"|"title"|"-title"'
+
+    InternalError:
+      description: Unexpected server error
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: Something went wrong
